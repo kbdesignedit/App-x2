@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote Compass 🧭 | Katlyn Brown</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --brand: #6366f1;
+      --brand-dark: #4f46e5;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --info: #3b82f6;
+    }
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .nav-link.active { background: rgba(99,102,241,0.15); color: #6366f1; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .score-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 42px; height: 42px; border-radius: 50%; font-weight: 700; font-size: 13px;
+    }
+    .score-high { background: #dcfce7; color: #166534; }
+    .score-med { background: #fef9c3; color: #854d0e; }
+    .score-low { background: #fee2e2; color: #991b1b; }
+    .status-badge {
+      padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .status-new { background: #e0f2fe; color: #0369a1; }
+    .status-saved { background: #ede9fe; color: #6d28d9; }
+    .status-applied { background: #fef9c3; color: #92400e; }
+    .status-interview { background: #d1fae5; color: #065f46; }
+    .status-offer { background: #dcfce7; color: #14532d; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+    .status-not_interested { background: #f3f4f6; color: #6b7280; }
+    .job-card { transition: all 0.15s ease; border: 1.5px solid transparent; }
+    .job-card:hover { border-color: #a5b4fc; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(99,102,241,0.12); }
+    .pipeline-col { min-height: 200px; }
+    .tag-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; background: #e0e7ff; color: #3730a3; border-radius: 999px; font-size: 11px; font-weight: 500; }
+    .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid #e5e7eb; border-top-color: #6366f1; border-radius: 50%; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .toast { position: fixed; bottom: 20px; right: 20px; z-index: 9999; transition: all 0.3s; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .modal { background: white; border-radius: 12px; max-width: 600px; width: 90%; max-height: 85vh; overflow-y: auto; }
+    [x-cloak] { display: none !important; }
+    .salary-listed { color: #059669; font-weight: 600; }
+    .salary-unlisted { color: #9ca3af; font-style: italic; }
+    .travel-ok { color: #059669; }
+    .travel-unlisted { color: #9ca3af; font-style: italic; }
+    .match-reasons li { font-size: 13px; padding: 2px 0; }
+    .stat-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .empty-state { text-align: center; padding: 60px 20px; color: #9ca3af; }
+    .empty-state i { font-size: 3rem; margin-bottom: 12px; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .shimmer { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 4px; }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .run-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+    @media (max-width: 768px) {
+      .desktop-only { display: none !important; }
+      .mobile-full { width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<!-- Toast container -->
+<div id="toast-container" class="toast"></div>
+
+<!-- Modal container -->
+<div id="modal-container"></div>
+
+<!-- App Shell -->
+<div class="flex h-screen overflow-hidden">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white border-r border-gray-100 flex flex-col shadow-sm desktop-only" style="min-width:220px">
+    <!-- Logo -->
+    <div class="p-5 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white text-lg">🧭</div>
+        <div>
+          <div class="font-bold text-gray-900 text-sm">Remote Compass</div>
+          <div class="text-xs text-gray-400">Katlyn Brown</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 p-3 space-y-1">
+      <a href="#" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 text-sm font-medium transition-all active" onclick="showPage('dashboard')" id="nav-dashboard">
+        <i class="fas fa-compass w-4 text-center"></i> Dashboard
+      </a>
+      <a href="#" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 text-sm font-medium transition-all" onclick="showPage('pipeline')" id="nav-pipeline">
+        <i class="fas fa-columns w-4 text-center"></i> Pipeline
+        <span id="pipeline-badge" class="ml-auto bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full hidden"></span>
+      </a>
+      <a href="#" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 text-sm font-medium transition-all" onclick="showPage('sources')" id="nav-sources">
+        <i class="fas fa-rss w-4 text-center"></i> Sources
+      </a>
+      <a href="#" class="nav-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-600 hover:bg-gray-50 text-sm font-medium transition-all" onclick="showPage('settings')" id="nav-settings">
+        <i class="fas fa-cog w-4 text-center"></i> Settings
+      </a>
+    </nav>
+
+    <!-- Run button -->
+    <div class="p-3 border-t border-gray-100">
+      <button id="run-btn" onclick="triggerRun()" class="run-btn w-full bg-indigo-600 text-white text-sm font-semibold py-2.5 px-4 rounded-lg hover:bg-indigo-700 transition-all flex items-center justify-center gap-2">
+        <i class="fas fa-play"></i> Run Now
+      </button>
+      <div id="last-run-info" class="text-xs text-gray-400 text-center mt-2"></div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 overflow-y-auto">
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white border-b border-gray-100 p-4 flex items-center justify-between sticky top-0 z-10">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🧭</span>
+        <span class="font-bold text-gray-900 text-sm">Remote Compass</span>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="showPage('dashboard')" class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg">Jobs</button>
+        <button onclick="showPage('pipeline')" class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg">Pipeline</button>
+        <button onclick="showPage('settings')" class="text-xs px-3 py-1.5 bg-gray-100 rounded-lg">Settings</button>
+        <button onclick="triggerRun()" class="text-xs px-3 py-1.5 bg-indigo-600 text-white rounded-lg">Run</button>
+      </div>
+    </div>
+
+    <!-- ============================
+         PAGE: DASHBOARD
+         ============================ -->
+    <div id="page-dashboard" class="page active p-6">
+      <!-- Header -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">Today's Jobs</h1>
+          <p class="text-sm text-gray-500 mt-0.5" id="dashboard-subtitle">Remote • Full-time • $60k+ • Posted within 24h</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="job-count-badge" class="bg-indigo-50 text-indigo-700 text-sm font-semibold px-3 py-1.5 rounded-full"></span>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="stat-card">
+          <div class="text-2xl font-bold text-indigo-600" id="stat-today">–</div>
+          <div class="text-xs text-gray-500 mt-1">Today's Matches</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-2xl font-bold text-purple-600" id="stat-saved">–</div>
+          <div class="text-xs text-gray-500 mt-1">Saved</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-2xl font-bold text-yellow-600" id="stat-applied">–</div>
+          <div class="text-xs text-gray-500 mt-1">Applied</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-2xl font-bold text-green-600" id="stat-interview">–</div>
+          <div class="text-xs text-gray-500 mt-1">Interviews</div>
+        </div>
+      </div>
+
+      <!-- Filters Bar -->
+      <div class="bg-white rounded-xl border border-gray-100 p-4 mb-4 flex flex-wrap gap-3 items-center">
+        <div class="relative flex-1 min-w-[200px]">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input type="text" id="search-input" placeholder="Search jobs, companies..." class="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300" oninput="debounceLoadJobs()">
+        </div>
+        <select id="filter-salary" onchange="loadJobs()" class="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+          <option value="">All Salaries</option>
+          <option value="1">Salary Listed</option>
+          <option value="0">Salary Not Listed</option>
+        </select>
+        <select id="filter-travel" onchange="loadJobs()" class="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+          <option value="">All Travel</option>
+          <option value="1">Travel Listed</option>
+          <option value="0">Travel Not Listed</option>
+        </select>
+        <select id="filter-since" onchange="loadJobs()" class="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+          <option value="24">Last 24h</option>
+          <option value="48">Last 48h</option>
+          <option value="72">Last 72h</option>
+          <option value="168">Last 7 days</option>
+          <option value="all">All time</option>
+        </select>
+        <select id="filter-sort" onchange="loadJobs()" class="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+          <option value="match_score">Best Match</option>
+          <option value="posted_at">Newest First</option>
+          <option value="salary_min">Highest Salary</option>
+        </select>
+      </div>
+
+      <!-- Jobs List -->
+      <div id="jobs-container">
+        <div class="empty-state">
+          <div class="spinner mx-auto mb-4" style="width:32px;height:32px;border-width:3px"></div>
+          <p>Loading jobs...</p>
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      <div id="pagination" class="flex justify-center gap-2 mt-6 hidden"></div>
+    </div>
+
+    <!-- ============================
+         PAGE: PIPELINE
+         ============================ -->
+    <div id="page-pipeline" class="page p-6">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">Application Pipeline</h1>
+          <p class="text-sm text-gray-500 mt-0.5">Track your applications from Save to Offer</p>
+        </div>
+      </div>
+      <div id="pipeline-container">
+        <div class="empty-state"><div class="spinner mx-auto"></div><p class="mt-3">Loading pipeline...</p></div>
+      </div>
+    </div>
+
+    <!-- ============================
+         PAGE: SOURCES
+         ============================ -->
+    <div id="page-sources" class="page p-6">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">Job Sources</h1>
+          <p class="text-sm text-gray-500 mt-0.5">Manage RSS feeds and API connections</p>
+        </div>
+        <button onclick="showAddSourceModal()" class="bg-indigo-600 text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-indigo-700 flex items-center gap-2">
+          <i class="fas fa-plus"></i> Add Source
+        </button>
+      </div>
+      <div id="sources-container">
+        <div class="empty-state"><div class="spinner mx-auto"></div><p class="mt-3">Loading sources...</p></div>
+      </div>
+    </div>
+
+    <!-- ============================
+         PAGE: SETTINGS
+         ============================ -->
+    <div id="page-settings" class="page p-6">
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-gray-900">Settings</h1>
+        <p class="text-sm text-gray-500 mt-0.5">Configure your job search preferences</p>
+      </div>
+      <div id="settings-container">
+        <div class="empty-state"><div class="spinner mx-auto"></div><p class="mt-3">Loading settings...</p></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/plugin/relativeTime.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
